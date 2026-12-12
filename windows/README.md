@@ -98,7 +98,17 @@ Custom sounds: put WAV files with the same names as in `handcontrol\assets\sound
 
 ## How it was tested
 
-This version was written and tested on a Mac. These checks run without Windows:
+**On real Windows (12 December 2026).** GitHub's Windows machines ran `setup.bat`, `test.bat` and `build.bat` on Intel/AMD with Python 3.12, 3.13 and 3.14, and on Windows 11 ARM with Python 3.13. All four passed:
+- 95 tests passed and 7 were skipped (counts from the two Python 3.13 logs). Six of the skipped tests need the demo video, which isn't uploaded. The seventh starts the built `.exe`, and `build.bat` runs it after building.
+- `HandControl.exe` was built and started.
+
+**Not tested on Windows yet.** Those machines have no camera or microphone, so nobody has used the app there with a real hand. Also untested:
+- how well hand tracking works with your webcam and lighting
+- the finger-snap sound check through a real microphone
+- really locking the PC, and skipping tracks in a real music player
+- more than one monitor
+
+**On a Mac.** These checks run without Windows:
 
 - **Gesture engine (about 30 scenarios):** click, double-click, drag, throw, scroll, swipes, palm stop, two-hand zoom, snap, fist, calibration, losing the hand mid-drag. Synthetic hands drive the real engine.
 - **Real footage:** the demo video (`Video-9174.mp4`) runs through real MediaPipe hand tracking and the engine. The open palm is recognised and the pinch-drags become matched mouse down/up pairs, with no false zooms or swipes. This caught two real bugs: duplicate hands and pinch flicker.
@@ -109,7 +119,7 @@ This version was written and tested on a Mac. These checks run without Windows:
   - the code type-checks as Windows (`mypy --platform win32`)
   - the PyInstaller build works and the built app runs
 
-What only real Windows can confirm lives in **`tests\test_win32_live.py`**. It runs automatically in `test.bat` and `build.bat`, and is safe on your own PC:
+The tests that need real Windows are in **`tests\test_win32_live.py`**. It runs automatically in `test.bat` and `build.bat`, and is safe on your own PC:
 - the mouse really moves and goes back
 - clicks, double-clicks, drags, scrolling, Ctrl + wheel zoom and Ctrl+W arrive in another app's window
 - that window can be moved, thrown (it bounces inside the screen) and minimized
@@ -118,7 +128,7 @@ What only real Windows can confirm lives in **`tests\test_win32_live.py`**. It r
 - the camera probe doesn't hang
 - the real app and the built .exe start
 
-**`.github/workflows/windows.yml`** (in the main project folder) runs setup.bat, test.bat and build.bat on Windows (Intel/AMD and ARM) with GitHub Actions, and keeps the built .exe as a download.
+**`.github/workflows/windows.yml`** (in the main project folder) runs setup.bat, test.bat and build.bat on Windows (Intel/AMD and ARM) with GitHub Actions, and keeps the built Intel/AMD .exe as a download.
 
 Developer commands (in this folder):
 
