@@ -1,0 +1,50 @@
+# GitHub Actions: runs setup.bat, test.bat and build.bat on real Windows machines (Intel/AMD and
+# ARM), and keeps the built HandControl.exe as a download. Runs when something in windows/ changes,
+# or by hand from the Actions tab.
+name: Windows
+
+on:
+  push:
+    paths: ["windows/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    continue-on-error: ${{ matrix.os == 'windows-11-arm' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, python: "3.13", upload: true }
+          - { os: windows-latest, python: "3.12" }
+          - { os: windows-latest, python: "3.14" }
+          - { os: windows-11-arm, python: "3.13" }
+    defaults:
+      run:
+        shell: cmd
+        working-directory: windows
+    env:
+      HANDCONTROL_PYTHON: python      # the Python chosen by setup-python below
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: setup.bat
+        run: echo. | setup.bat
+      - name: test.bat
+        run: echo. | test.bat
+      - name: build.bat
+        run: echo. | build.bat
+      - name: Keep HandControl.exe
+        if: matrix.upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: HandControl-windows-x64
+          path: windows/dist/HandControl
