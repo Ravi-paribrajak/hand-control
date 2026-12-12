@@ -20,7 +20,7 @@ if sys.platform != "win32":
     pytest.skip("needs real Windows", allow_module_level=True)
 
 from handcontrol.platform_win import (  # noqa: E402
-    HotkeyThread, SingleInstance, Win32, WindowsPlatform, autostart_command, set_dpi_aware)
+    POINT, HotkeyThread, SingleInstance, Win32, WindowsPlatform, autostart_command, set_dpi_aware)
 from handcontrol.settings import Rect  # noqa: E402
 from handcontrol.thrower import WindowThrower  # noqa: E402
 
@@ -144,6 +144,15 @@ class OtherApp:
         r = self.rect()
         return (r.x + r.w / 2, r.y + r.h / 2)
 
+    def check_nothing_covers_it(self) -> None:
+        x, y = self.centre()
+        hit = self.plat.w.WindowFromPoint(POINT(int(x), int(y)))
+        root = self.plat.w.GetAncestor(hit, 2) if hit else None
+        if root != self.hwnd:
+            listing = "\n  ".join(windows_on_screen(self.plat))
+            raise AssertionError(f"test window {self.hwnd} is covered at {x:.0f},{y:.0f} by {root}. "
+                                 f"Front to back:\n  {listing}")
+
     def wait_for(self, *wanted: str, seconds: float = 3) -> None:
         deadline = time.time() + seconds
         while time.time() < deadline:
@@ -154,12 +163,31 @@ class OtherApp:
 
     def bring_to_front(self) -> None:
         """Click it, then make sure it really has the keyboard before any key is sent."""
+        self.check_nothing_covers_it()     # never click someone else's window
         self.plat.mouse_down(self.centre())
         self.plat.mouse_up(self.centre())
         self.wait_for("press", "release")
         assert self.plat.w.GetForegroundWindow() == self.hwnd, "test window isn't in front"
         time.sleep(0.6)      # longer than a double-click
         self.events.clear()
+
+
+def windows_on_screen(plat: WindowsPlatform) -> list[str]:
+    """Visible top-level windows, front to back: says what is in the way when a test can't click."""
+    found: list[str] = []
+    proc_type = ctypes.WINFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)   # type: ignore[attr-defined]
+
+    def visit(hwnd: int, _: object) -> int:
+        if plat.w.IsWindowVisible(hwnd):
+            r = plat.window_rect(hwnd)
+            if r is not None and r.w > 1 and r.h > 1:
+                ex = plat.w.user32.GetWindowLongW(ctypes.c_void_p(hwnd), -20) & 0xFFFFFFFF
+                found.append(f"{hwnd} {plat.process_name(hwnd)} class={plat._class_name(hwnd)!r} "
+                             f"title={plat._title(hwnd)!r} at {r.x},{r.y} {r.w}x{r.h} exstyle={ex:#x}")
+        return 1
+
+    plat.w.user32.EnumWindows(proc_type(visit), 0)
+    return found
 
 
 def real_desktop_env(**extra: str) -> dict[str, str]:
@@ -188,6 +216,7 @@ def test_find_and_move_a_window_of_another_app(plat: WindowsPlatform, other: Oth
     assert plat.process_name(other.hwnd) in ("python.exe", "pythonw.exe")
     r = other.rect()
     assert r.w > 200 and r.h > 150
+    other.check_nothing_covers_it()
     assert plat.window_at(other.centre()) == other.hwnd
     plat.move_window(other.hwnd, r.x + 90, r.y + 40)
     deadline = time.time() + 2
