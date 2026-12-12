@@ -150,8 +150,12 @@ class OtherApp:
         root = self.plat.w.GetAncestor(hit, 2) if hit else None
         if root != self.hwnd:
             listing = "\n  ".join(windows_on_screen(self.plat))
-            raise AssertionError(f"test window {self.hwnd} is covered at {x:.0f},{y:.0f} by {root}. "
-                                 f"Front to back:\n  {listing}")
+            who = "nothing"
+            if root:    # system screens such as Start aren't in the listing, so name it here
+                who = (f"{root} {self.plat.process_name(root)} class={self.plat._class_name(root)!r} "
+                       f"title={self.plat._title(root)!r} {self.plat.window_rect(root)}")
+            raise AssertionError(f"test window {self.hwnd} is covered at {x:.0f},{y:.0f} by {who}. "
+                                 f"Normal windows, front to back:\n  {listing}")
 
     def wait_for(self, *wanted: str, seconds: float = 3) -> None:
         deadline = time.time() + seconds
