@@ -32,8 +32,8 @@ jobs:
     env:
       HANDCONTROL_PYTHON: python      # the Python chosen by setup-python below
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - name: setup.bat
@@ -44,7 +44,7 @@ jobs:
         run: echo. | build.bat
       - name: Keep HandControl.exe
         if: matrix.upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: HandControl-windows-x64
           path: windows/dist/HandControl

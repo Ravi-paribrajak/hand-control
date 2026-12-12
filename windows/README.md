@@ -111,7 +111,8 @@ This version was written and tested on a Mac. These checks run without Windows:
 
 What only real Windows can confirm lives in **`tests\test_win32_live.py`**. It runs automatically in `test.bat` and `build.bat`, and is safe on your own PC:
 - the mouse really moves and goes back
-- a window of another app is found and moved
+- clicks, double-clicks, drags, scrolling, Ctrl + wheel zoom and Ctrl+W arrive in another app's window
+- that window can be moved, thrown (it bounces inside the screen) and minimized
 - hotkey and single instance work
 - MediaPipe's native DLL runs
 - the camera probe doesn't hang

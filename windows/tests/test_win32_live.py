@@ -1,7 +1,8 @@
 """Checks against the real Windows APIs. Skipped everywhere else.
 
-Safe on your own PC: the mouse goes back where it was, the only key sent is Shift, and the test
-window is a throw-away one this file opens. Nothing locks, closes or minimizes your windows."""
+Safe on your own PC: clicks, drags, scrolling, Ctrl+W and minimize only go to a throw-away window
+this file opens (checked to be in front first), and the mouse goes back where it was. Nothing locks,
+closes or minimizes your own windows. Keep your hands off the mouse for the few seconds it takes."""
 from __future__ import annotations
 
 import ctypes
@@ -19,7 +20,9 @@ if sys.platform != "win32":
     pytest.skip("needs real Windows", allow_module_level=True)
 
 from handcontrol.platform_win import (  # noqa: E402
-    HotkeyThread, SingleInstance, Win32, WindowsPlatform, autostart_command)
+    HotkeyThread, SingleInstance, Win32, WindowsPlatform, autostart_command, set_dpi_aware)
+from handcontrol.settings import Rect  # noqa: E402
+from handcontrol.thrower import WindowThrower  # noqa: E402
 
 VK_SHIFT = 0x10
 
@@ -28,7 +31,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 @pytest.fixture(scope="module")
 def win32() -> Win32:
-    return Win32()
+    w = Win32()
+    set_dpi_aware(w)   # real pixels, like the app (Qt does it there)
+    return w
 
 
 @pytest.fixture(scope="module")
@@ -85,15 +90,76 @@ def test_foreground_queries_do_not_crash(plat: WindowsPlatform) -> None:
 
 
 CHILD = textwrap.dedent("""
-    import sys, time
+    import os, time
+    from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication, QWidget
+
+    def say(*a): print(*a, flush=True)
+
+    class W(QWidget):
+        def mousePressEvent(self, e): say("press")
+        def mouseReleaseEvent(self, e): say("release")
+        def mouseDoubleClickEvent(self, e): say("double")
+        def mouseMoveEvent(self, e): say("dragmove")     # only sent while a button is held
+        def wheelEvent(self, e):
+            ctrl = bool(e.modifiers() & Qt.KeyboardModifier.ControlModifier)
+            say("zoom" if ctrl else "wheel", e.angleDelta().y())
+        def keyPressEvent(self, e):
+            if e.key() == Qt.Key.Key_W and e.modifiers() & Qt.KeyboardModifier.ControlModifier: say("ctrl+w")
+
     app = QApplication([])
-    w = QWidget(); w.setWindowTitle("HandControl live test"); w.setGeometry(220, 240, 420, 300); w.show()
-    print(int(w.winId()), flush=True)
+    w = W(); w.setWindowTitle("HandControl live test"); w.setGeometry(220, 240, 420, 300)
+    w.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint); w.show()
+    # In a .venv, python.exe starts the real Python as a second process: report that one's id.
+    say(int(w.winId()), os.getpid())
     t = time.time()
-    while time.time() - t < 30:
-        app.processEvents(); time.sleep(0.01)
+    while time.time() - t < 40:
+        app.processEvents(); time.sleep(0.005)
 """)
+
+
+class OtherApp:
+    """A small window in another process that reports the input it receives."""
+
+    def __init__(self, plat: WindowsPlatform):
+        self.plat = plat
+        self.proc = subprocess.Popen([sys.executable, "-c", CHILD], stdout=subprocess.PIPE, text=True,
+                                     env=real_desktop_env())
+        assert self.proc.stdout is not None
+        self.hwnd, self.pid = map(int, self.proc.stdout.readline().split())
+        self.events: list[str] = []
+        threading.Thread(target=self._read, daemon=True).start()
+        time.sleep(0.6)
+
+    def _read(self) -> None:
+        for line in self.proc.stdout:   # type: ignore[union-attr]
+            self.events.append(line.strip())
+
+    def rect(self) -> Rect:
+        r = self.plat.window_rect(self.hwnd)
+        assert r is not None
+        return r
+
+    def centre(self) -> tuple[float, float]:
+        r = self.rect()
+        return (r.x + r.w / 2, r.y + r.h / 2)
+
+    def wait_for(self, *wanted: str, seconds: float = 3) -> None:
+        deadline = time.time() + seconds
+        while time.time() < deadline:
+            if all(w in self.events for w in wanted):
+                return
+            time.sleep(0.02)
+        raise AssertionError(f"wanted {wanted}, the window got {self.events}")
+
+    def bring_to_front(self) -> None:
+        """Click it, then make sure it really has the keyboard before any key is sent."""
+        self.plat.mouse_down(self.centre())
+        self.plat.mouse_up(self.centre())
+        self.wait_for("press", "release")
+        assert self.plat.w.GetForegroundWindow() == self.hwnd, "test window isn't in front"
+        time.sleep(0.6)      # longer than a double-click
+        self.events.clear()
 
 
 def real_desktop_env(**extra: str) -> dict[str, str]:
@@ -105,42 +171,100 @@ def real_desktop_env(**extra: str) -> dict[str, str]:
 
 
 @pytest.fixture
-def other_window():
-    proc = subprocess.Popen([sys.executable, "-c", CHILD], stdout=subprocess.PIPE, text=True, env=real_desktop_env())
+def other(plat: WindowsPlatform):
+    if plat.session_locked():
+        pytest.skip("the screen is locked")
+    mouse = plat.cursor_pos()
+    app = OtherApp(plat)
     try:
-        hwnd = int(proc.stdout.readline())   # type: ignore[union-attr]
-        time.sleep(0.6)
-        yield hwnd, proc.pid
+        yield app
     finally:
-        proc.kill()
+        app.proc.kill()
+        plat.move(mouse, dragging=False)
 
 
-def test_find_and_throw_a_window_of_another_app(plat: WindowsPlatform, other_window) -> None:
-    hwnd, pid = other_window
-    assert plat._pid(hwnd) == pid
-    assert plat.process_name(hwnd) in ("python.exe", "pythonw.exe")
-    r = plat.window_rect(hwnd)
-    assert r is not None and r.w > 200 and r.h > 150
-    centre = (r.x + r.w / 2, r.y + r.h / 2)
-    found = plat.window_at(centre)
-    assert found in (hwnd, None)  # None only if another always-on-top window covers that spot
-    plat.move_window(hwnd, r.x + 90, r.y + 40)
+def test_find_and_move_a_window_of_another_app(plat: WindowsPlatform, other: OtherApp) -> None:
+    assert plat._pid(other.hwnd) == other.pid
+    assert plat.process_name(other.hwnd) in ("python.exe", "pythonw.exe")
+    r = other.rect()
+    assert r.w > 200 and r.h > 150
+    assert plat.window_at(other.centre()) == other.hwnd
+    plat.move_window(other.hwnd, r.x + 90, r.y + 40)
     deadline = time.time() + 2
     while time.time() < deadline:   # SWP_ASYNCWINDOWPOS: the other app moves it itself
-        r2 = plat.window_rect(hwnd)
-        if r2 and (r2.x, r2.y) == (r.x + 90, r.y + 40):
+        r2 = other.rect()
+        if (r2.x, r2.y) == (r.x + 90, r.y + 40):
             break
         time.sleep(0.05)
-    assert r2 is not None and (r2.x, r2.y) == (r.x + 90, r.y + 40), "visible frame lands exactly where asked"
+    assert (r2.x, r2.y) == (r.x + 90, r.y + 40), "visible frame lands exactly where asked"
     assert (r2.w, r2.h) == (r.w, r.h)
 
 
-def test_own_windows_are_never_thrown(plat: WindowsPlatform) -> None:
-    hwnd = plat.w.GetForegroundWindow()
-    mine = WindowsPlatform(plat.w, own_pid=plat._pid(hwnd)) if hwnd else None
-    if mine is None:
-        pytest.skip("no foreground window")
-    assert mine.minimize_frontmost() is None
+def test_thrown_window_bounces_inside_the_screen(plat: WindowsPlatform, other: OtherApp) -> None:
+    start, area = other.rect(), plat.work_area()
+    thrower = WindowThrower(plat)
+    assert thrower.fling(other.hwnd, 3000 * plat.scale(), -1800 * plat.scale())
+    seen = []
+    deadline = time.monotonic() + 5
+    while thrower.active and time.monotonic() < deadline:
+        thrower.tick(time.monotonic())
+        time.sleep(1 / 60)
+        seen.append(other.rect())
+    assert not thrower.active, "it comes to rest"
+    assert max(abs(r.x - start.x) for r in seen) > 100, "it really flew"
+    for r in seen:
+        assert r.x >= area.x - 1 and r.y >= area.y - 1 and r.max_x <= area.max_x + 1 and r.max_y <= area.max_y + 1
+    assert (seen[-1].w, seen[-1].h) == (start.w, start.h)
+
+
+def test_click_double_click_and_drag_arrive(plat: WindowsPlatform, other: OtherApp) -> None:
+    other.bring_to_front()
+    c = other.centre()
+    for _ in range(2):
+        plat.mouse_down(c)
+        plat.mouse_up(c)
+        time.sleep(0.05)
+    other.wait_for("press", "double", "release")
+    time.sleep(0.6)
+    other.events.clear()
+    plat.mouse_down(c)
+    for i in range(1, 11):
+        plat.move((c[0] + 5 * i, c[1] + 3 * i), dragging=True)
+        time.sleep(0.01)
+    plat.mouse_up((c[0] + 50, c[1] + 30))
+    other.wait_for("press", "dragmove", "release")
+    assert other.events[0] == "press" and other.events[-1] == "release"
+
+
+def test_scroll_zoom_and_close_tab_arrive(plat: WindowsPlatform, other: OtherApp) -> None:
+    other.bring_to_front()
+    plat._wheel_rest = 0.0
+    plat.scroll(100)
+    other.wait_for("wheel 120")
+    plat.scroll(-50)
+    other.wait_for("wheel -60")
+    plat.zoom(True)
+    other.wait_for("zoom 120")
+    plat.zoom(False)
+    other.wait_for("zoom -120")
+    assert plat.w.GetForegroundWindow() == other.hwnd
+    plat.close_tab()
+    other.wait_for("ctrl+w")
+    assert plat.blocked_inputs == 0
+
+
+def test_minimize_frontmost_but_never_our_own(plat: WindowsPlatform, other: OtherApp) -> None:
+    other.bring_to_front()
+    mine = WindowsPlatform(plat.w, own_pid=other.pid)    # pretend that window is Hand Control's
+    assert mine.window_at(other.centre()) is None
+    assert mine.minimize_frontmost() is None and not plat.w.IsIconic(other.hwnd)
+    assert plat.frontmost_is_browser() is False
+    assert plat.w.GetForegroundWindow() == other.hwnd
+    assert plat.minimize_frontmost() == "Python"
+    deadline = time.time() + 2
+    while not plat.w.IsIconic(other.hwnd) and time.time() < deadline:
+        time.sleep(0.02)
+    assert plat.w.IsIconic(other.hwnd)
 
 
 def test_single_instance(win32: Win32) -> None:

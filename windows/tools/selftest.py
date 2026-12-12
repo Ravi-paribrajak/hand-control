@@ -85,10 +85,10 @@ def screen() -> str:
 
 def tray() -> str:
     from PySide6.QtWidgets import QApplication, QSystemTrayIcon
-    app = QApplication.instance() or QApplication([])
+    app = QApplication.instance() or QApplication([])  # noqa: F841 - keep it alive
     if not QSystemTrayIcon.isSystemTrayAvailable():
         raise RuntimeError("no system tray")
-    return f"available ({len(app.screens())} screen(s))"
+    return f"available ({len(QApplication.screens())} screen(s))"
 
 
 def main() -> int:
@@ -98,8 +98,8 @@ def main() -> int:
     check("Hand-tracking model", model)
     check("Camera", cameras)
     check("Microphone", microphone, required=False)
+    check("System tray", tray)   # starts Qt, which switches this process to real pixels
     check("Screen", screen)
-    check("System tray", tray)
     failed = [name for name, ok, _ in results if not ok]
     print("\nAll good: run run.bat" if not failed else f"\nProblems: {', '.join(failed)}")
     return 1 if failed else 0
