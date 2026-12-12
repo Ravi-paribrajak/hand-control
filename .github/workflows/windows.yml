@@ -5,11 +5,16 @@ name: Windows
 
 on:
   push:
-    paths: ["windows/**", ".github/workflows/windows.yml"]
+    paths: ["windows/**", "!windows/README.md", ".github/**"]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# A new push replaces a run that is still going (saves Actions minutes).
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   windows:
@@ -37,6 +42,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: setup.bat
         run: echo. | setup.bat
+      - name: Close Windows' first-run page (GitHub's machines only)
+        run: .venv\Scripts\python.exe ..\.github\close_setup_screen.py
       - name: test.bat
         run: echo. | test.bat
       - name: build.bat
