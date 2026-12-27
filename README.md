@@ -9,7 +9,8 @@ A native macOS menu bar app (Swift + Apple Vision). It uses the built-in camera,
 Step-by-step guide with troubleshooting: **[INSTALL.md](INSTALL.md)**. The short version:
 
 ```bash
-cd ~/Desktop/Personal-Projects-2026/December-2026/Mac_Hand_Control
+git clone https://github.com/Ravi-paribrajak/hand-control.git
+cd hand-control
 chmod +x build.sh
 ./build.sh --install
 ```
@@ -65,41 +66,3 @@ Put files in `Sounds/` named after the action, then rebuild. Each one replaces t
 `grab` `click` `whoosh` `next` `previous` `scroll` `zoom` `stop` `snap` `done` (`.wav`, `.mp3`, `.aiff`, `.m4a`, `.caf`)
 
 For example, `Sounds/whoosh.wav` and `Sounds/snap.wav` (a cinematic "dust" sound works well here).
-
----
-
-# Filming plan (for more reach)
-
-**Goal:** the payoff in the first second, one new action every 2–3 seconds, ending on a punchline that loops.
-
-### Setup
-- Phone on a **tripod behind your shoulder**: your hand and the full screen both in frame, steady, no reframing.
-- Even better: a **split screen**. A screen recording (⌘⇧5) on top keeps the cursor and labels crisp, with phone footage of your hand on the bottom.
-- Turn screen brightness up, avoid window glare, and clear the desk (no play mat in the shot).
-- Before recording: hide the menu bar clutter, use a clean wallpaper, open Spotify (playing), a browser with Instagram Reels, and a couple of windows.
-- Export **1080×1920**, not 720p.
-
-### Shot list (~15–20 s)
-| Time | Action | On-screen text |
-|---|---|---|
-| 0–2 s | Pinch a window and **throw** it; it bounces | "I deleted my trackpad." |
-| 2–5 s | Point and click around, cursor trail visible | "My MacBook now obeys my hand" |
-| 5–8 s | ✌️ Scroll Reels | — |
-| 8–10 s | ✋ Hold palm, **Stop doomscrolling**, tab closes | "Anti-doomscroll gesture" |
-| 10–12 s | 🖐 Swipe, next song | — |
-| 12–14 s | Two-hand zoom on a photo | — |
-| 14–17 s | 🫰 **Snap**, screen turns to dust, Mac locks | "Apple didn't build this. So I did." |
-| End | Cut right as the screen goes black so it **loops** into the first frame | — |
-
-### Hooks to test (Instagram Trial Reels: post 2 versions to non-followers first)
-- "I deleted my trackpad."
-- "Apple didn't build this, so I did."
-- "I can lock my Mac with a Thanos snap."
-- "My MacBook now obeys my hand 🖐"
-
-### Caption and pinned comment
-- Caption: "Send this to the friend who still uses a mouse."
-- Pinned comment: "Comment HAND and I'll send you the code."
-
-### Turn it into a series
-"Day 1 of controlling my Mac without touching it": hand → voice → face → lid taps.

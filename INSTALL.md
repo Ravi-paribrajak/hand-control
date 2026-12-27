@@ -23,7 +23,11 @@ xcode-select --install
 Open **Terminal** (⌘Space, type *Terminal*) and run these one at a time:
 
 ```bash
-cd ~/Desktop/Personal-Projects-2026/December-2026/Mac_Hand_Control
+git clone https://github.com/Ravi-paribrajak/hand-control.git
+```
+
+```bash
+cd hand-control
 ```
 
 ```bash
@@ -79,7 +83,7 @@ Run the same command again. It quits the running copy first, then installs and o
 ./build.sh --install
 ```
 
-Your Mac has an Apple Development certificate, so `build.sh` signs with it and macOS keeps the permissions across rebuilds. On a Mac without one, the app is "ad-hoc" signed: after a rebuild, remove Hand Control from the Accessibility list with the **−** button and add it again.
+If your Mac has an Apple Development certificate, `build.sh` signs with it and macOS keeps the permissions across rebuilds. Without one, the app is "ad-hoc" signed: after a rebuild, remove Hand Control from the Accessibility list with the **−** button and add it again.
 
 ## 7. Troubleshooting
 
@@ -93,7 +97,7 @@ Your Mac has an Apple Development certificate, so `build.sh` signs with it and m
 | Tab keeps closing by accident | That's the open-palm hold. Turn off **Hold Palm to Close Tab / Hide App** in the menu. |
 | Snap locks the Mac while you're filming retakes | Turn off **Snap Locks the Mac** in the menu. You still get the dust effect. |
 | Jittery or jumpy cursor | Use more light on your hand, avoid a bright window behind you, and keep your hand 40–80 cm from the camera. |
-| Build fails with any other error | Copy the full Terminal output into chat. |
+| Build fails with any other error | [Open an issue](https://github.com/Ravi-paribrajak/hand-control/issues) with the full Terminal output. |
 
 ## 8. Uninstall
 
